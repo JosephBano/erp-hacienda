@@ -51,6 +51,17 @@ public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWrit
             throw new DomainException(
                 $"Los siguientes grupos están inactivos: {string.Join(", ", inactiveGroups)}.");
 
+        var alreadyMembers = (await dbContext.GroupMemberships
+                .Where(m => targetGroupIds.Contains(m.GroupId) && animalIds.Contains(m.AnimalId) && m.LeftAt == null)
+                .Select(m => new { m.AnimalId, m.GroupId })
+                .ToListAsync(cancellationToken))
+            .Where(m => assignments.Any(a => a.AnimalId == m.AnimalId && a.TargetGroupId == m.GroupId))
+            .Select(m => m.AnimalId)
+            .ToList();
+        if (alreadyMembers.Count > 0)
+            throw new DomainException(
+                $"Los siguientes animales ya forman parte del lote de destino: {string.Join(", ", alreadyMembers)}.");
+
         // ---- Per-animal WeightSorted events (last individual footprint). ---
         var weightSortedEvents = new List<AnimalEvent>(assignments.Count);
         foreach (var assignment in assignments)

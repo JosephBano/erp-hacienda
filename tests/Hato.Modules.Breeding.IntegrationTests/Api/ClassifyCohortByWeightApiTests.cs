@@ -148,6 +148,49 @@ public class ClassifyCohortByWeightApiTests(BreedingApiFactory factory) : IClass
         await AssertClassificationAsync(cohortId, animalIds, lotId, saved: true);
     }
 
+    [Fact]
+    public async Task Classify_WhenOneDiedAfterWeaning_TakesOnlyTheLiving()
+    {
+        var (cohortId, animalIds) = await CreateWeanedCohortAsync(headCount: 3);
+        var lotId = await CreateHeadcountLotAsync();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var livestock = scope.ServiceProvider.GetRequiredService<LivestockDbContext>();
+            (await livestock.Animals.SingleAsync(a => a.Id == animalIds[0]))
+                .Dispose(new DateTimeOffset(2026, 8, 26, 0, 0, 0, TimeSpan.Zero));
+            await livestock.SaveChangesAsync();
+        }
+
+        using var withTheDead = await ClassifyAsync(cohortId, animalIds, lotId);
+        Assert.Equal(HttpStatusCode.BadRequest, withTheDead.StatusCode);
+        await AssertClassificationAsync(cohortId, animalIds, lotId, saved: false);
+
+        var living = animalIds.Skip(1).ToList();
+        using var response = await ClassifyAsync(cohortId, living, lotId);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        await AssertClassificationAsync(cohortId, living, lotId, saved: true);
+    }
+
+    [Fact]
+    public async Task Classify_WhenOneIsAlreadyInTheLot_DoesNotCountItTwice()
+    {
+        var (cohortId, animalIds) = await CreateWeanedCohortAsync(headCount: 2);
+        var lotId = await CreateHeadcountLotAsync();
+        using (var scope = factory.Services.CreateScope())
+        {
+            var livestock = scope.ServiceProvider.GetRequiredService<LivestockDbContext>();
+            livestock.GroupMemberships.Add(GroupMembership.Create(animalIds[0], lotId, new DateOnly(2026, 8, 25)));
+            await livestock.SaveChangesAsync();
+        }
+
+        using var response = await ClassifyAsync(cohortId, animalIds, lotId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var assertScope = factory.Services.CreateScope();
+        var saved = assertScope.ServiceProvider.GetRequiredService<LivestockDbContext>();
+        Assert.Equal(1, await saved.GroupMemberships.CountAsync(m => m.GroupId == lotId));
+    }
+
     private async Task AssertClassificationAsync(
         Guid cohortId, List<Guid> animalIds, Guid lotId, bool saved)
     {

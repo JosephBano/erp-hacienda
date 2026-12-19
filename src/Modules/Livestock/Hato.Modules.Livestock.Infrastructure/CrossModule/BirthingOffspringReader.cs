@@ -32,7 +32,7 @@ public class BirthingOffspringReader(LivestockDbContext dbContext) : IBirthingOf
             .Where(a => a.BirthingId.HasValue
                         && birthingIds.Contains(a.BirthingId.Value)
                         && a.DeletedAt == null)
-            .Select(a => new { a.Id, BirthingId = a.BirthingId!.Value, a.Sex, a.BirthWeightKg })
+            .Select(a => new { a.Id, BirthingId = a.BirthingId!.Value, a.Sex, a.BirthWeightKg, IsDisposed = a.DisposedAt != null })
             .ToListAsync(cancellationToken);
 
         var offspringIds = offspring.Select(o => o.Id).ToList();
@@ -69,7 +69,8 @@ public class BirthingOffspringReader(LivestockDbContext dbContext) : IBirthingOf
                         o.Id,
                         ((Sex)o.Sex).ToString(),
                         o.BirthWeightKg,
-                        tagLookup.TryGetValue(o.Id, out var t) ? t : null))
+                        tagLookup.TryGetValue(o.Id, out var t) ? t : null,
+                        o.IsDisposed))
                     .ToList()));
     }
 }

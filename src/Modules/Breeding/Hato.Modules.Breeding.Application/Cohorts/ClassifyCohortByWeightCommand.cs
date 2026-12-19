@@ -99,29 +99,39 @@ public class ClassifyCohortByWeightCommandHandler(
                 $"La cohorte ya fue clasificada por peso el {cohort.SortedAt:yyyy-MM-dd}.");
 
         // Compute the cohort's total weaned count.
-        var totalWeaned = birthings.Sum(b => b.WeanedCount);
+        var totalWeaned = birthings.Sum(b => b.WeanedCount ?? 0);
         if (totalWeaned <= 0)
             throw new DomainException(
                 "La cohorte no tiene crías destetadas vivas; no se puede clasificar.");
 
+        var offspringByBirthing = await offspringReader.GetForBirthingPairsAsync(
+            birthings.Select(b => new BirthingDamPair(b.Id, b.DamId)).ToList(), cancellationToken);
+        var offspring = offspringByBirthing.Values.SelectMany(b => b.Offspring).ToList();
+
+        // The weaned count already leaves out the deaths before weaning. Whoever died or left
+        // afterwards must not be sorted, nor keep the rest of the cohort from being sorted.
+        var lostBeforeWeaning = birthings.Sum(b => b.BornAlive) - totalWeaned;
+        var lostAfterWeaning = Math.Max(0, offspring.Count(o => o.IsDisposed) - lostBeforeWeaning);
+        var headsToSort = totalWeaned - lostAfterWeaning;
+
         // Validate the assignments: count, animals, target groups.
         var assignmentCount = request.Assignments.Count;
-        if (assignmentCount != totalWeaned)
+        if (assignmentCount != headsToSort)
             throw new DomainException(
                 $"La suma de cabezas asignadas ({assignmentCount}) no coincide con las cabezas " +
-                $"destetadas de la cohorte ({totalWeaned}).");
+                $"destetadas de la cohorte que siguen en la finca ({headsToSort}).");
 
         var distinctAnimalIds = request.Assignments.Select(a => a.AnimalId).Distinct().ToList();
         if (distinctAnimalIds.Count != request.Assignments.Count)
             throw new DomainException(
                 "Un animal no puede aparecer dos veces en la lista de clasificaciones.");
 
-        var offspringByBirthing = await offspringReader.GetForBirthingPairsAsync(
-            birthings.Select(b => new BirthingDamPair(b.Id, b.DamId)).ToList(), cancellationToken);
-        var cohortOffspringIds = offspringByBirthing.Values
-            .SelectMany(b => b.Offspring)
-            .Select(o => o.AnimalId)
-            .ToHashSet();
+        var disposed = offspring.Where(o => o.IsDisposed).Select(o => o.AnimalId).Intersect(distinctAnimalIds).ToList();
+        if (disposed.Count > 0)
+            throw new DomainException(
+                $"Los siguientes animales ya fueron dados de baja: {string.Join(", ", disposed)}.");
+
+        var cohortOffspringIds = offspring.Select(o => o.AnimalId).ToHashSet();
         var outsideCohort = distinctAnimalIds.Where(id => !cohortOffspringIds.Contains(id)).ToList();
         if (outsideCohort.Count > 0)
             throw new DomainException(

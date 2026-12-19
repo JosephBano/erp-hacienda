@@ -1,4 +1,8 @@
 using System.Net.Http.Json;
+using Hato.Modules.Livestock.Infrastructure.Persistence;
+using Hato.TestSupport;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Hato.Modules.Breeding.IntegrationTests.Api;
@@ -149,6 +153,13 @@ public class BirthingApiTests(BreedingApiFactory factory) : IClassFixture<Breedi
         var events = await eventsResponse.Content.ReadFromJsonAsync<List<AnimalEventDto>>();
         var weighing = Assert.Single(events!);
         Assert.Equal("Weighing", weighing.EventType);
+
+        // ADR-0045: whoever recorded the birth weighed the newborn, not a nameless "sistema".
+        using var scope = factory.Services.CreateScope();
+        var livestock = scope.ServiceProvider.GetRequiredService<LivestockDbContext>();
+        var stored = await livestock.AnimalEvents.AsNoTracking().SingleAsync(e => e.AnimalId == calf.Id);
+        Assert.Equal(TestAuthHandler.AdminUserId, stored.RecordedById);
+        Assert.Equal(TestAuthHandler.AdminFullName, stored.RecordedByLabel);
     }
 
     [Fact]

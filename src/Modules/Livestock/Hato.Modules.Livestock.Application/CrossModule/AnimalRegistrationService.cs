@@ -11,7 +11,7 @@ namespace Hato.Modules.Livestock.Application.CrossModule;
 /// inherits species/breed from its dam and is enrolled as a first-class Animal with
 /// genealogy set, so "the calf was born inside the system" (Fase 2 exit criterion) holds.
 /// </summary>
-public class AnimalRegistrationService(ILivestockDbContext dbContext) : IAnimalRegistrationService
+public class AnimalRegistrationService(ILivestockDbContext dbContext, ICurrentUser currentUser) : IAnimalRegistrationService
 {
     public async Task<Guid> RegisterOffspringAsync(RegisterOffspringRequest request, CancellationToken cancellationToken)
     {
@@ -38,13 +38,15 @@ public class AnimalRegistrationService(ILivestockDbContext dbContext) : IAnimalR
 
         if (request.BirthWeightKg.HasValue && request.BirthWeightKg.Value > 0)
         {
+            var author = RecordAuthor.From(currentUser);
             var weighingPayload = System.Text.Json.JsonSerializer.Serialize(new { weightKg = request.BirthWeightKg.Value });
             var weighingEvent = AnimalEvent.Create(
                 offspring.Id,
                 EventType.Weighing,
                 request.BirthDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-                "sistema",
-                weighingPayload);
+                author.Label,
+                weighingPayload,
+                recordedById: author.UserId);
             dbContext.AnimalEvents.Add(weighingEvent);
         }
 

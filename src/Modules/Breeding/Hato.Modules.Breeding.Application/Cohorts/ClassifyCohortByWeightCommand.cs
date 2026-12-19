@@ -127,6 +127,10 @@ public class ClassifyCohortByWeightCommandHandler(
 
         var author = RecordAuthor.From(currentUser);
 
+        // Before the writer, which saves on its own: an invalid date must be rejected
+        // while nothing has been written yet.
+        cohort.MarkSorted(request.SortingDate, request.Notes);
+
         var groupFootprints = await groupWriter.EmitGroupWeightSortingAsync(
             cohort.Id,
             sortedAt,
@@ -136,9 +140,6 @@ public class ClassifyCohortByWeightCommandHandler(
             recordedBy: author.Label,
             recordedById: author.UserId,
             cancellationToken);
-
-        // Mark the cohort as sorted.
-        cohort.MarkSorted(request.SortingDate, request.Notes);
 
         await dbContext.SaveChangesAsync(cancellationToken);
 

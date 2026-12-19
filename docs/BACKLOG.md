@@ -8,6 +8,16 @@
 
 ## Deuda abierta por sub-rama
 
+## Pendiente clasificación por peso (2026-12-18)
+
+### [breeding] La clasificación guarda en dos módulos sin transacción común (Fecha objetivo: Fase S)
+
+`ClassifyCohortByWeight` guarda primero los eventos y membresías en Livestock y después marca la
+cohorte en Breeding. Si el segundo guardado falla, o si llegan dos peticiones a la vez, la cohorte
+puede clasificarse dos veces y duplicar pesos. Falta una transacción compartida o una clave única
+por cohorte y animal. Además, el comando comprueba cuántos animales llegan, pero no que pertenezcan
+a esa cohorte.
+
 ## Pendiente ADR-0045 — Autor derivado de la sesión (2026-12-18)
 
 ### [sync] Registros sin enviar cuando otra persona inicia sesión en el mismo teléfono (Fecha objetivo: Fase S)

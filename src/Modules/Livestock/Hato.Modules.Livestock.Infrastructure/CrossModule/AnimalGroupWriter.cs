@@ -11,9 +11,9 @@ namespace Hato.Modules.Livestock.Infrastructure.CrossModule;
 /// classification (3.5a.4 task 4, ADR-0023). Emits the per-animal
 /// <c>WeightSorted</c> events, the per-group <c>GroupWeightSorting</c> events, and
 /// the <c>GroupMembership</c> rows that move the weaned offspring into their
-/// destination headcount engorde lots. All three are persisted in the same
-/// transaction as the cohort's <c>MarkSorted</c> invocation — the caller
-/// controls the transaction boundary through its own <c>DbContext.SaveChanges</c>.
+/// destination headcount engorde lots. All three are saved here, in one transaction:
+/// the caller lives in another module with another <c>DbContext</c>, so its
+/// <c>SaveChanges</c> never reaches these rows.
 /// </summary>
 public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWriter
 {
@@ -115,6 +115,8 @@ public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWrit
 
             summaries.Add(new AnimalGroupWeightSortingSummary(group.Id, groupAssignments.Count, avg, min, max));
         }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         return summaries;
     }

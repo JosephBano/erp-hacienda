@@ -10,8 +10,8 @@ public interface IAnimalGroupWriter
 {
     /// <summary>
     /// Emits one <c>GroupWeightSorting</c> event per destination group, with
-    /// the head count and the weight summary (avg/min/max). The caller
-    /// persists the membership rows in the same transaction.
+    /// the head count and the weight summary (avg/min/max), plus the per-animal
+    /// events and the membership rows. Everything is already saved on return.
     /// </summary>
     /// <returns>
     /// One summary per distinct <c>TargetGroupId</c> in the assignments, in

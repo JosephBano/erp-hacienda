@@ -123,7 +123,7 @@ public record ChangeAnimalGroupTrackingModeRequest(TrackingMode TrackingMode);
 public record RecordGroupEventRequest(
     EventType EventType,
     DateTimeOffset OccurredAt,
-    string RecordedBy,
+    string? RecordedBy,
     string PayloadJson,
     int? AffectedCount = null,
     decimal? Cost = null,

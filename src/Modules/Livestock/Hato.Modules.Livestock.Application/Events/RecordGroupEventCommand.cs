@@ -17,7 +17,8 @@ public record RecordGroupEventCommand(
     Guid GroupId,
     EventType EventType,
     DateTimeOffset OccurredAt,
-    string RecordedBy,
+    // Accepted for wire compatibility with clients already installed; never persisted (ADR-0045).
+    string? RecordedBy,
     string PayloadJson,
     int? AffectedCount = null,
     decimal? Cost = null,
@@ -37,7 +38,6 @@ public class RecordGroupEventValidator : AbstractValidator<RecordGroupEventComma
     public RecordGroupEventValidator()
     {
         RuleFor(x => x.GroupId).NotEmpty();
-        RuleFor(x => x.RecordedBy).NotEmpty().MaximumLength(100);
         RuleFor(x => x.PayloadJson).NotEmpty();
         RuleFor(x => x.Cost).GreaterThanOrEqualTo(0).When(x => x.Cost.HasValue);
         RuleFor(x => x.AffectedCount).GreaterThan(0).When(x => x.AffectedCount.HasValue);
@@ -49,7 +49,7 @@ public class RecordGroupEventValidator : AbstractValidator<RecordGroupEventComma
     }
 }
 
-public class RecordGroupEventHandler(ILivestockDbContext dbContext)
+public class RecordGroupEventHandler(ILivestockDbContext dbContext, ICurrentUser currentUser)
     : IRequestHandler<RecordGroupEventCommand, Guid>
 {
     public async Task<Guid> Handle(RecordGroupEventCommand request, CancellationToken cancellationToken)
@@ -92,10 +92,12 @@ public class RecordGroupEventHandler(ILivestockDbContext dbContext)
 
         var occurredAtUtc = request.OccurredAt.ToUniversalTime();
 
+        var author = RecordAuthor.From(currentUser);
+
         var animalEvent = AnimalEvent.CreateForGroup(
-            request.GroupId, request.EventType, occurredAtUtc, request.RecordedBy,
+            request.GroupId, request.EventType, occurredAtUtc, author.Label,
             request.PayloadJson, request.AffectedCount, request.Cost, request.RelatedEventId,
-            recordedById: request.RecordedById,
+            recordedById: author.UserId,
             causeId: request.CauseId,
             routeId: request.RouteId,
             reason: request.Reason,

@@ -8,6 +8,18 @@
 
 ## Deuda abierta por sub-rama
 
+## Pendiente ADR-0045 — Autor derivado de la sesión (2026-12-18)
+
+### [sync] Registros sin enviar cuando otra persona inicia sesión en el mismo teléfono (Fecha objetivo: Fase S)
+
+La cola de la app no guarda quién hizo cada registro y cerrar sesión no la vacía. Si la siguiente
+persona sincroniza, los registros pendientes quedan a su nombre. Opciones: enviar la cola antes de
+permitir el cierre de sesión, o guardar el usuario en cada operación y sincronizarla solo con él.
+
+### [api] Quitar `recordedBy*` de las peticiones (Fecha objetivo: cuando ningún teléfono los envíe)
+
+El servidor los acepta y los ignora para no romper versiones instaladas de la app.
+
 ## Pendiente ADR-0040 — Reorientación por cambio de cliente piloto (2026-09-23)
 
 ### [ops] Destino de los datos del piloto anterior (Fecha objetivo: sin fecha)

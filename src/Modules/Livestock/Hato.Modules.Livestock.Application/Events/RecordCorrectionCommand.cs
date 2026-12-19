@@ -25,7 +25,8 @@ namespace Hato.Modules.Livestock.Application.Events;
 public record RecordCorrectionCommand(
     Guid OriginalEventId,
     DateTimeOffset OccurredAt,
-    string RecordedBy,
+    // Accepted for wire compatibility with clients already installed; never persisted (ADR-0045).
+    string? RecordedBy,
     string Reason,
     Guid? RecordedById = null) : IRequest<Guid>;
 
@@ -34,12 +35,11 @@ public class RecordCorrectionCommandValidator : AbstractValidator<RecordCorrecti
     public RecordCorrectionCommandValidator()
     {
         RuleFor(x => x.OriginalEventId).NotEmpty();
-        RuleFor(x => x.RecordedBy).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500);
     }
 }
 
-public class RecordCorrectionCommandHandler(ILivestockDbContext dbContext)
+public class RecordCorrectionCommandHandler(ILivestockDbContext dbContext, ICurrentUser currentUser)
     : IRequestHandler<RecordCorrectionCommand, Guid>
 {
     /// <summary>Maximum age of the original event for a field correction. The admin
@@ -86,6 +86,7 @@ public class RecordCorrectionCommandHandler(ILivestockDbContext dbContext)
         // CreateForGroup exist for the same reason the original was created that
         // way — the XOR on AnimalId / GroupId is enforced by the domain factory
         // and by the DB CHECK constraint.
+        var author = RecordAuthor.From(currentUser);
         AnimalEvent correction;
         if (original.AnimalId.HasValue)
         {
@@ -93,11 +94,11 @@ public class RecordCorrectionCommandHandler(ILivestockDbContext dbContext)
                 original.AnimalId.Value,
                 EventType.Correction,
                 occurredAtUtc,
-                request.RecordedBy,
+                author.Label,
                 payloadJson,
                 cost: null,
                 relatedEventId: original.Id,
-                recordedById: request.RecordedById);
+                recordedById: author.UserId);
         }
         else
         {
@@ -105,12 +106,12 @@ public class RecordCorrectionCommandHandler(ILivestockDbContext dbContext)
                 original.GroupId ?? Guid.Empty,
                 EventType.Correction,
                 occurredAtUtc,
-                request.RecordedBy,
+                author.Label,
                 payloadJson,
                 affectedCount: original.AffectedCount,
                 cost: null,
                 relatedEventId: original.Id,
-                recordedById: request.RecordedById);
+                recordedById: author.UserId);
         }
 
         dbContext.AnimalEvents.Add(correction);

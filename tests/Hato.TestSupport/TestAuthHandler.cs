@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -46,6 +47,22 @@ public class TestAuthHandler(
 
 public static class TestAuthenticationExtensions
 {
+    /// <summary>
+    /// Signs the test user in for code that sends commands straight to MediatR, with no HTTP
+    /// request behind it. Handlers take the author of a record from the session (ADR-0045).
+    /// Synchronous on purpose: the accessor is an AsyncLocal, and an async helper would lose it.
+    /// </summary>
+    public static void SignInTestUser(this IServiceProvider services) =>
+        services.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(
+                [
+                    new Claim(ClaimTypes.NameIdentifier, TestAuthHandler.AdminUserId.ToString()),
+                    new Claim(ClaimTypes.Name, TestAuthHandler.AdminFullName),
+                ],
+                TestAuthHandler.SchemeName)),
+        };
+
     /// <summary>Replaces the app's real JWT scheme with the always-Admin test scheme.</summary>
     public static void AddTestAuthentication(this IServiceCollection services)
     {

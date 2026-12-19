@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Hato.Modules.Production.Application.Milking;
 using Hato.Modules.Production.Domain;
+using Hato.TestSupport;
 using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
@@ -55,7 +56,8 @@ public class MilkingApiTests(ProductionApiFactory factory) : IClassFixture<Produ
         Assert.NotNull(sessions);
         Assert.NotEmpty(sessions!);
 
-        var session = sessions.First(s => s.RecordedBy == "mayordomo 1");
+        var session = sessions.First(s => s.Notes == "Ordeño matutino con clima lluvioso");
+        Assert.Equal(TestAuthHandler.AdminFullName, session.RecordedBy); // not the "mayordomo 1" sent above (ADR-0045)
         Assert.Equal(35.0m, session.TotalLiters);
         Assert.Equal(2, session.Yields.Count);
     }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Hato.Modules.Livestock.Application.Events;
 using Hato.Modules.Livestock.Domain;
 using Hato.Modules.Livestock.Infrastructure.Persistence;
+using Hato.TestSupport;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,6 +53,7 @@ public class RecordCorrectionCommandApiTests(HatoApiFactory factory)
         Guid correctionId;
         using (var actScope = factory.Services.CreateScope())
         {
+            actScope.ServiceProvider.SignInTestUser();
             var sender = actScope.ServiceProvider.GetRequiredService<ISender>();
             correctionId = await sender.Send(new RecordCorrectionCommand(
                 originalEventId, DateTimeOffset.UtcNow, "capataz", reason));

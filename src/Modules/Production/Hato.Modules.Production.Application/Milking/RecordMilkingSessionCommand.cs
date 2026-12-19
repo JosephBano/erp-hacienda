@@ -13,7 +13,8 @@ public record IndividualYieldItem(Guid AnimalId, decimal Liters);
 public record RecordMilkingSessionCommand(
     DateOnly Date,
     MilkingShift Shift,
-    string RecordedBy,
+    // Accepted for wire compatibility with clients already installed; never persisted (ADR-0045).
+    string? RecordedBy,
     decimal TotalLiters,
     Guid? GroupId = null,
     string? Notes = null,
@@ -25,7 +26,6 @@ public class RecordMilkingSessionValidator : AbstractValidator<RecordMilkingSess
     public RecordMilkingSessionValidator()
     {
         RuleFor(x => x.Date).NotEmpty();
-        RuleFor(x => x.RecordedBy).NotEmpty().MaximumLength(100);
         RuleFor(x => x.TotalLiters).GreaterThanOrEqualTo(0);
     }
 }
@@ -33,7 +33,8 @@ public class RecordMilkingSessionValidator : AbstractValidator<RecordMilkingSess
 public class RecordMilkingSessionHandler(
     IProductionDbContext dbContext,
     IWithdrawalPeriodsReader withdrawals,
-    IMilkingEligibilityReader milkingEligibility)
+    IMilkingEligibilityReader milkingEligibility,
+    ICurrentUser currentUser)
     : IRequestHandler<RecordMilkingSessionCommand, Guid>
 {
     public async Task<Guid> Handle(RecordMilkingSessionCommand request, CancellationToken cancellationToken)
@@ -96,13 +97,16 @@ public class RecordMilkingSessionHandler(
             }
         }
 
+        var author = RecordAuthor.From(currentUser);
+
         var session = MilkingSession.Create(
             request.Date,
             request.Shift,
-            request.RecordedBy,
+            author.Label,
             request.TotalLiters,
             request.GroupId,
             request.Notes,
+            recordedById: author.UserId,
             isPlausibilityConfirmed: request.IsPlausibilityConfirmed);
 
         if (request.IndividualYields is not null && request.IndividualYields.Count > 0)

@@ -53,7 +53,7 @@ public static class AnimalEventsEndpoints
 public record RecordAnimalEventRequest(
     Hato.Modules.Livestock.Domain.EventType EventType,
     DateTimeOffset OccurredAt,
-    string RecordedBy,
+    string? RecordedBy,
     string PayloadJson,
     decimal? Cost = null,
     int? MilkWithdrawalDays = null,

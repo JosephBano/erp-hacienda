@@ -63,7 +63,8 @@ public class ClassifyCohortByWeightValidator : AbstractValidator<ClassifyCohortB
 
 public class ClassifyCohortByWeightCommandHandler(
     IBreedingDbContext dbContext,
-    IAnimalGroupWriter groupWriter) : IRequestHandler<ClassifyCohortByWeightCommand, CohortClassificationResult>
+    IAnimalGroupWriter groupWriter,
+    ICurrentUser currentUser) : IRequestHandler<ClassifyCohortByWeightCommand, CohortClassificationResult>
 {
     public async Task<CohortClassificationResult> Handle(
         ClassifyCohortByWeightCommand request,
@@ -124,13 +125,16 @@ public class ClassifyCohortByWeightCommandHandler(
             request.SortingDate.Day,
             12, 0, 0, TimeSpan.Zero);
 
+        var author = RecordAuthor.From(currentUser);
+
         var groupFootprints = await groupWriter.EmitGroupWeightSortingAsync(
             cohort.Id,
             sortedAt,
             request.Assignments
                 .Select(a => new WeightSortingAssignmentDto(a.AnimalId, a.TargetGroupId, a.WeightKg))
                 .ToList(),
-            recordedBy: "weight-classification",
+            recordedBy: author.Label,
+            recordedById: author.UserId,
             cancellationToken);
 
         // Mark the cohort as sorted.

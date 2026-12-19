@@ -13,7 +13,6 @@ import {
   InventoryBatchDto,
   RecordInventoryReceptionRequest,
 } from '../../services/api.service';
-import { AuthService } from '../../services/auth.service';
 import { IconComponent } from '../../shared/icon/icon.component';
 
 // ADR-0026 Decisión 6: el botón "Crear lote" se reemplaza por "Recibir alimento"
@@ -134,16 +133,6 @@ import { IconComponent } from '../../shared/icon/icon.component';
           placeholder="Ej: FAC-001-002-12345"
         />
 
-        <label class="form-label" for="reception-recorded-by">Quién registra</label>
-        <input
-          id="reception-recorded-by"
-          class="form-input"
-          [(ngModel)]="recordedByLabel"
-          name="recordedByLabel"
-          maxlength="200"
-          placeholder="Nombre del operario"
-        />
-
         <label class="form-label" for="reception-notes">Notas (opcional)</label>
         <textarea
           id="reception-notes"
@@ -204,7 +193,6 @@ import { IconComponent } from '../../shared/icon/icon.component';
 })
 export class InventoryBatchesSectionComponent {
   private api = inject(ApiService);
-  private auth = inject(AuthService);
 
   @Input({ required: true }) itemId = '';
   @Input({ required: true }) batches: InventoryBatchDto[] = [];
@@ -232,7 +220,6 @@ export class InventoryBatchesSectionComponent {
   supplierLabel = '';
   invoiceReference = '';
   notes = '';
-  recordedByLabel = '';
 
   toggleForm(): void {
     this.showForm = !this.showForm;
@@ -281,10 +268,6 @@ export class InventoryBatchesSectionComponent {
     const invoice = this.invoiceReference.trim();
     if (invoice) {
       request.InvoiceReference = invoice;
-    }
-    const recordedBy = this.recordedByLabel.trim();
-    if (recordedBy) {
-      request.RecordedByLabel = recordedBy;
     }
     const notes = this.notes.trim();
     if (notes) {
@@ -349,7 +332,6 @@ export class InventoryBatchesSectionComponent {
     this.supplierLabel = '';
     this.invoiceReference = '';
     this.notes = '';
-    this.recordedByLabel = this.auth.currentUser()?.fullName ?? '';
     this.errorMessage = '';
   }
 

@@ -22,6 +22,7 @@ public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWrit
         DateTimeOffset sortedAt,
         List<WeightSortingAssignmentDto> assignments,
         string recordedBy,
+        Guid recordedById,
         CancellationToken cancellationToken)
     {
         // ---- Validate the assignments against the live data. ------------
@@ -60,6 +61,7 @@ public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWrit
                 eventType: EventType.WeightSorted,
                 occurredAt: sortedAt,
                 recordedBy: recordedBy,
+                recordedById: recordedById,
                 payloadJson: System.Text.Json.JsonSerializer.Serialize(new
                 {
                     target_group_id = assignment.TargetGroupId,
@@ -91,6 +93,7 @@ public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWrit
                 eventType: EventType.GroupWeightSorting,
                 occurredAt: sortedAt,
                 recordedBy: recordedBy,
+                recordedById: recordedById,
                 affectedCount: groupAssignments.Count,
                 payloadJson: System.Text.Json.JsonSerializer.Serialize(new
                 {

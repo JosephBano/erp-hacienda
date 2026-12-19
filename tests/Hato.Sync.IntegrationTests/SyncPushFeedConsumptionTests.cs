@@ -103,4 +103,42 @@ public class SyncPushFeedConsumptionTests(SyncApiFactory factory)
         var count = await dbContext.GroupFeedConsumptions.CountAsync(c => c.GroupId == groupId);
         Assert.Equal(1, count);
     }
+
+    /// <summary>
+    /// The FIFO walk deducts in memory before it finds out the stock is not enough. Operations
+    /// of one batch used to share their DbContext, so the next accepted consumption saved the
+    /// deduction of the rejected one: stock gone with no row to explain it.
+    /// </summary>
+    [Fact]
+    public async Task Push_RejectedConsumption_DoesNotLeakItsDeductionIntoTheNextOperation()
+    {
+        var context = await SyncTestContext.CreateAsync(factory, "push-feedconsumption-isolation");
+        var groupId = await context.CreateGroupAsync("Engorde", trackingMode: "Headcount");
+        var scarceItemId = await context.CreateInventoryItemAsync(category: "Feed", unit: "kg", name: "Escaso");
+        var plentyItemId = await context.CreateInventoryItemAsync(category: "Feed", unit: "kg", name: "Abundante");
+        await context.CreateInventoryBatchAsync(scarceItemId, "L-ESCASO", 10m);
+        await context.CreateInventoryBatchAsync(plentyItemId, "L-ABUNDANTE", 50m);
+
+        object Consume(Guid inventoryItemId, decimal quantity) => new
+        {
+            clientOperationId = Guid.NewGuid(),
+            operationType = "recordFeedConsumption",
+            occurredAt = DateTimeOffset.UtcNow,
+            payload = new { groupId, inventoryItemId, quantity, consumedAt = "2026-08-09", recordedBy = "field-app" },
+        };
+
+        var response = await context.PushBatchAsync(
+            "tel-aislamiento", new[] { Consume(scarceItemId, 12m), Consume(plentyItemId, 5m) });
+
+        var statuses = response.GetProperty("results").EnumerateArray()
+            .Select(r => r.GetProperty("status").GetString());
+        Assert.Equal(["Rejected", "Accepted"], statuses);
+
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IInventoryDbContext>();
+        var items = await dbContext.InventoryItems.AsNoTracking().Include(i => i.Batches)
+            .Where(i => i.Id == scarceItemId || i.Id == plentyItemId).ToListAsync();
+        Assert.Equal(10m, items.Single(i => i.Id == scarceItemId).Batches.Single().Quantity);
+        Assert.Equal(45m, items.Single(i => i.Id == plentyItemId).Batches.Single().Quantity);
+    }
 }

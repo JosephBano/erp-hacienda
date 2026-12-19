@@ -5,6 +5,9 @@ del mínimo (ADR-0046).
 Cada proyecto de pruebas produce su propio informe y todos miden las mismas clases, así que
 promediarlos no sirve: una línea cuenta como cubierta si la ejecutó al menos uno.
 
+Falla también si falta el informe de algún proyecto de pruebas: sin él, el total podría pasar
+con los datos de los demás.
+
 Uso: check-coverage.py <carpeta-de-resultados> <mínimo-global> [<módulo>=<mínimo> ...]
 """
 
@@ -17,9 +20,15 @@ IGNORED = ("/Migrations/", "/obj/")
 
 
 def merged_lines(results_dir):
-    reports = list(Path(results_dir).rglob("coverage.cobertura.xml"))
-    if not reports:
-        sys.exit(f"::error::No hay informes de cobertura en {results_dir}.")
+    # Un nivel exacto: más adentro, el registro trx guarda copias de los mismos informes.
+    reports = list(Path(results_dir).glob("*/coverage.cobertura.xml"))
+    tests = Path(__file__).resolve().parent.parent / "tests"
+    expected = sum("coverlet.collector" in p.read_text() for p in tests.glob("*/*.csproj"))
+    if len(reports) != expected:
+        sys.exit(
+            f"::error::Hay {len(reports)} informes de cobertura en {results_dir} y se esperaban "
+            f"{expected}, uno por proyecto de pruebas. Vacíe la carpeta y repita las pruebas."
+        )
 
     hits = defaultdict(int)
     for report in reports:

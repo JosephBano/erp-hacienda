@@ -54,7 +54,8 @@ del código nuevo.
 
 ## Consecuencias
 
-**Lo bueno.** Un PR que baja la cobertura, añade avisos o trae una dependencia vulnerable no entra.
+**Lo bueno.** Un PR que baja la cobertura o añade avisos no entra. Uno que trae una dependencia
+vulnerable queda en rojo, y tampoco entrará cuando ese check sea obligatorio (punto 6).
 
 **Lo malo.** La cobertura dice qué líneas se ejecutan, no si la prueba comprueba algo. `admin-web`
 queda sin mínimo: medirlo exige una dependencia nueva (`@vitest/coverage-v8`), que se propone aquí y

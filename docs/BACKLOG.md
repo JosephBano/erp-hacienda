@@ -10,13 +10,12 @@
 
 ## Pendiente clasificación por peso (2026-12-18)
 
-### [breeding] La clasificación guarda en dos módulos sin transacción común (Fecha objetivo: Fase S)
+### [breeding] Cohortes marcadas como clasificadas sin sus pesos (Fecha objetivo: antes de usar datos anteriores)
 
-`ClassifyCohortByWeight` guarda primero los eventos y membresías en Livestock y después marca la
-cohorte en Breeding. Si el segundo guardado falla, o si llegan dos peticiones a la vez, la cohorte
-puede clasificarse dos veces y duplicar pesos. Falta una transacción compartida o una clave única
-por cohorte y animal. Además, el comando comprueba cuántos animales llegan, pero no que pertenezcan
-a esa cohorte.
+Hasta esta corrección, clasificar marcaba la cohorte pero no guardaba los pesos ni el paso de los
+animales al lote. Esas cohortes no se pueden volver a clasificar y sus pesos no se pueden recuperar
+del sistema. Si alguna base anterior al 2026-12-18 se va a conservar, hay que buscar las cohortes con
+`sorted_at` y sin eventos `GroupWeightSorting`, y decidir qué hacer con ellas.
 
 ## Pendiente ADR-0045 — Autor derivado de la sesión (2026-12-18)
 

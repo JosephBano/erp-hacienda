@@ -1,11 +1,16 @@
+using System.Net;
 using System.Net.Http.Json;
 using Hato.Modules.Breeding.Contracts;
 using Hato.Modules.Breeding.Infrastructure.Persistence;
 using Hato.Modules.Livestock.Domain;
 using Hato.Modules.Livestock.Infrastructure.Persistence;
 using Hato.TestSupport;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace Hato.Modules.Breeding.IntegrationTests.Api;
@@ -79,9 +84,117 @@ public class ClassifyCohortByWeightApiTests(BreedingApiFactory factory) : IClass
         Assert.False(await livestock.GroupMemberships.AnyAsync(m => m.GroupId == lotId));
     }
 
+    [Fact]
+    public async Task Classify_WithOffspringFromAnotherCohort_RejectsAllAssignments()
+    {
+        var (cohortId, animalIds) = await CreateWeanedCohortAsync(headCount: 2);
+        var (_, otherAnimalIds) = await CreateWeanedCohortAsync(headCount: 1);
+        var lotId = await CreateHeadcountLotAsync();
+        List<Guid> assignments = [animalIds[0], otherAnimalIds.Single()];
+
+        using var response = await ClassifyAsync(cohortId, assignments, lotId);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(otherAnimalIds.Single().ToString(), await response.Content.ReadAsStringAsync());
+        await AssertClassificationAsync(cohortId, assignments, lotId, saved: false);
+    }
+
+    [Fact]
+    public async Task Classify_ConcurrentRequests_PersistOneClassification()
+    {
+        var (cohortId, animalIds) = await CreateWeanedCohortAsync(headCount: 2);
+        var lotId = await CreateHeadcountLotAsync();
+        var bothSaving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var saveAttempts = 0;
+        // Hold both requests after the Livestock writes and before either updates the cohort.
+        using var interceptedFactory = WithBreedingSaveInterceptor(async cancellationToken =>
+        {
+            if (Interlocked.Increment(ref saveAttempts) == 2)
+                bothSaving.SetResult();
+
+            await bothSaving.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+        });
+        using var client = interceptedFactory.CreateClient();
+
+        var responses = await Task.WhenAll(
+            ClassifyAsync(cohortId, animalIds, lotId, client: client),
+            ClassifyAsync(cohortId, animalIds, lotId, client: client));
+
+        using var first = responses[0];
+        using var second = responses[1];
+        Assert.Equal(1, responses.Count(r => r.IsSuccessStatusCode));
+        Assert.Equal(HttpStatusCode.BadRequest, responses.Single(r => !r.IsSuccessStatusCode).StatusCode);
+        await AssertClassificationAsync(cohortId, animalIds, lotId, saved: true);
+    }
+
+    [Fact]
+    public async Task Classify_AfterBreedingSaveFails_RetryPersistsOneClassification()
+    {
+        var (cohortId, animalIds) = await CreateWeanedCohortAsync(headCount: 2);
+        var lotId = await CreateHeadcountLotAsync();
+        const string saveError = "Fallo de guardado simulado en Breeding.";
+        using var interceptedFactory = WithBreedingSaveInterceptor(_ => throw new InvalidOperationException(saveError));
+        using var client = interceptedFactory.CreateClient();
+
+        using var failed = await ClassifyAsync(cohortId, animalIds, lotId, client: client);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.Contains(saveError, await failed.Content.ReadAsStringAsync());
+        await AssertClassificationAsync(cohortId, animalIds, lotId, saved: false);
+
+        using var retried = await ClassifyAsync(cohortId, animalIds, lotId);
+
+        Assert.True(retried.IsSuccessStatusCode, await retried.Content.ReadAsStringAsync());
+        await AssertClassificationAsync(cohortId, animalIds, lotId, saved: true);
+    }
+
+    private async Task AssertClassificationAsync(
+        Guid cohortId, List<Guid> animalIds, Guid lotId, bool saved)
+    {
+        using var scope = factory.Services.CreateScope();
+        var livestock = scope.ServiceProvider.GetRequiredService<LivestockDbContext>();
+        var sortedAnimalIds = await livestock.AnimalEvents
+            .Where(e => e.EventType == EventType.WeightSorted && animalIds.Contains(e.AnimalId!.Value))
+            .Select(e => e.AnimalId!.Value).ToListAsync();
+        var members = await livestock.GroupMemberships
+            .Where(m => m.GroupId == lotId).Select(m => m.AnimalId).ToListAsync();
+        var groupEvents = await livestock.AnimalEvents.CountAsync(
+            e => e.EventType == EventType.GroupWeightSorting && e.GroupId == lotId);
+
+        var expectedAnimals = saved ? animalIds.Order().ToArray() : Array.Empty<Guid>();
+        Assert.Equal(expectedAnimals, sortedAnimalIds.Order());
+        Assert.Equal(expectedAnimals, members.Order());
+        Assert.Equal(saved ? 1 : 0, groupEvents);
+
+        var breeding = scope.ServiceProvider.GetRequiredService<BreedingDbContext>();
+        var cohort = await breeding.NursingCohorts.AsNoTracking().SingleAsync(c => c.Id == cohortId);
+        Assert.Equal(saved, cohort.SortedAt.HasValue);
+    }
+
+    private WebApplicationFactory<Program> WithBreedingSaveInterceptor(Func<CancellationToken, Task> onSave) =>
+        factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var originalOptions = services.Single(s => s.ServiceType == typeof(DbContextOptions<BreedingDbContext>));
+            services.RemoveAll<DbContextOptions<BreedingDbContext>>();
+            services.AddScoped(sp => new DbContextOptionsBuilder<BreedingDbContext>(
+                    (DbContextOptions<BreedingDbContext>)originalOptions.ImplementationFactory!(sp))
+                .AddInterceptors(new BreedingSaveInterceptor(onSave))
+                .Options);
+        }));
+
+    private sealed class BreedingSaveInterceptor(Func<CancellationToken, Task> onSave) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await onSave(cancellationToken);
+            return result;
+        }
+    }
+
     private Task<HttpResponseMessage> ClassifyAsync(
-        Guid cohortId, List<Guid> animalIds, Guid lotId, DateOnly? sortingDate = null) =>
-        _client.PostAsJsonAsync($"/api/v1/breeding/cohorts/{cohortId}/classify-by-weight", new
+        Guid cohortId, List<Guid> animalIds, Guid lotId, DateOnly? sortingDate = null, HttpClient? client = null) =>
+        (client ?? _client).PostAsJsonAsync($"/api/v1/breeding/cohorts/{cohortId}/classify-by-weight", new
         {
             sortingDate = sortingDate ?? new DateOnly(2026, 8, 26),
             assignments = animalIds.Select((animalId, i) => new { animalId, targetGroupId = lotId, weightKg = 6.5m + i }),

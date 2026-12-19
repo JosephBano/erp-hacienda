@@ -63,10 +63,17 @@ public class ClassifyCohortByWeightValidator : AbstractValidator<ClassifyCohortB
 
 public class ClassifyCohortByWeightCommandHandler(
     IBreedingDbContext dbContext,
+    IBirthingOffspringReader offspringReader,
     IAnimalGroupWriter groupWriter,
+    ICohortClassificationTransaction transaction,
     ICurrentUser currentUser) : IRequestHandler<ClassifyCohortByWeightCommand, CohortClassificationResult>
 {
-    public async Task<CohortClassificationResult> Handle(
+    public Task<CohortClassificationResult> Handle(
+        ClassifyCohortByWeightCommand request,
+        CancellationToken cancellationToken) =>
+        transaction.ExecuteAsync(() => ClassifyAsync(request, cancellationToken), cancellationToken);
+
+    private async Task<CohortClassificationResult> ClassifyAsync(
         ClassifyCohortByWeightCommand request,
         CancellationToken cancellationToken)
     {
@@ -109,6 +116,17 @@ public class ClassifyCohortByWeightCommandHandler(
             throw new DomainException(
                 "Un animal no puede aparecer dos veces en la lista de clasificaciones.");
 
+        var offspringByBirthing = await offspringReader.GetForBirthingPairsAsync(
+            birthings.Select(b => new BirthingDamPair(b.Id, b.DamId)).ToList(), cancellationToken);
+        var cohortOffspringIds = offspringByBirthing.Values
+            .SelectMany(b => b.Offspring)
+            .Select(o => o.AnimalId)
+            .ToHashSet();
+        var outsideCohort = distinctAnimalIds.Where(id => !cohortOffspringIds.Contains(id)).ToList();
+        if (outsideCohort.Count > 0)
+            throw new DomainException(
+                $"Los siguientes animales no son crías de los partos de la cohorte: {string.Join(", ", outsideCohort)}.");
+
         // Validate weights are positive.
         var invalidWeights = request.Assignments.Where(a => a.WeightKg <= 0).ToList();
         if (invalidWeights.Count > 0)
@@ -127,8 +145,7 @@ public class ClassifyCohortByWeightCommandHandler(
 
         var author = RecordAuthor.From(currentUser);
 
-        // Before the writer, which saves on its own: an invalid date must be rejected
-        // while nothing has been written yet.
+        // Validate the date before issuing any writes.
         cohort.MarkSorted(request.SortingDate, request.Notes);
 
         var groupFootprints = await groupWriter.EmitGroupWeightSortingAsync(
@@ -141,7 +158,14 @@ public class ClassifyCohortByWeightCommandHandler(
             recordedById: author.UserId,
             cancellationToken);
 
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => ReferenceEquals(e.Entity, cohort)))
+        {
+            throw new DomainException("La cohorte ya fue clasificada por peso por otra petición.");
+        }
 
         return new CohortClassificationResult(
             cohort.Id,

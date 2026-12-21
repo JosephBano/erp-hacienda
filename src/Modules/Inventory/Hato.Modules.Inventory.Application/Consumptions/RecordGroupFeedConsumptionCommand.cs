@@ -97,9 +97,7 @@ public class RecordGroupFeedConsumptionHandler(IInventoryDbContext dbContext, IC
         // had no honest answer. Draining the oldest batch first matches what a real
         // warehouse does ("agarrá lo que entró primero"), and when the consumption
         // spans more than one batch, the remainder walks the next-oldest.
-        DeductFromBatchesFifo(item, quantityInBaseUnit, request.BatchId);
-
-        var consumptionBatchId = ResolveConsumptionBatchId(item, request.BatchId);
+        var consumptionBatchId = DeductFromBatchesFifo(item, quantityInBaseUnit, request.BatchId);
 
         var author = RecordAuthor.From(currentUser);
 
@@ -123,29 +121,20 @@ public class RecordGroupFeedConsumptionHandler(IInventoryDbContext dbContext, IC
     }
 
     /// <summary>
-    /// Deducts <paramref name="quantityInBaseUnit"/> from the item's batches in FIFO
-    /// order. When <paramref name="explicitBatchId"/> is supplied the call is restricted
-    /// to that single batch (legacy behaviour, unchanged). When null, the oldest batch
-    /// with stock is drained first; if the consumption spans more than one batch, the
-    /// remainder walks the next-oldest until either satisfied or the warehouse runs out.
-    ///
-    /// The pre-change behaviour — record the consumption but touch no stock when
-    /// <c>batchId</c> was null — was the bug <see cref="GetInventoryConsumptionsQuery"/>
-    /// exposes from the panel: a user could see "se consumieron 10 kg" without any
-    /// change to the live stock. The domain throws (not the handler) when the total
-    /// stock is insufficient, so the consumption row is never written for a request
-    /// the system could not actually fulfil.
+    /// Deducts <paramref name="quantityInBaseUnit"/> and returns the ID of the first
+    /// batch that lost stock. When <paramref name="explicitBatchId"/> is supplied,
+    /// only that batch is used. Otherwise, batches with stock are used in FIFO order.
     /// </summary>
-    private static void DeductFromBatchesFifo(
+    private static Guid DeductFromBatchesFifo(
         InventoryItem item, decimal quantityInBaseUnit, Guid? explicitBatchId)
     {
         if (explicitBatchId.HasValue)
         {
             var batch = item.Batches.FirstOrDefault(b => b.Id == explicitBatchId.Value)
-                ?? throw new DomainException($"El lote con ID '{explicitBatchId.Value} no existe en el ítem.");
+                ?? throw new DomainException($"El lote con ID '{explicitBatchId.Value}' no existe en el ítem.");
 
             batch.DeductQuantity(quantityInBaseUnit);
-            return;
+            return batch.Id;
         }
 
         var ordered = item.Batches
@@ -175,23 +164,7 @@ public class RecordGroupFeedConsumptionHandler(IInventoryDbContext dbContext, IC
                 $"Stock insuficiente en '{item.Name}'. Disponible total: " +
                 $"{quantityInBaseUnit - remaining} {item.Unit}, requerido: {quantityInBaseUnit} {item.Unit}.");
         }
-    }
 
-    /// <summary>
-    /// The batch id stored on the consumption row reflects what actually drained
-    /// stock. When the caller picked a specific batch, that one. When the FIFO path
-    /// ran, the row carries the **first** batch that lost stock — the same one the
-    /// operator would think of as "el lote que se comió" — so the panel can show a
-    /// meaningful value rather than null.
-    /// </summary>
-    private static Guid? ResolveConsumptionBatchId(InventoryItem item, Guid? explicitBatchId)
-    {
-        if (explicitBatchId.HasValue) return explicitBatchId;
-        return item.Batches
-            .Where(b => b.Quantity > 0)
-            .OrderBy(b => b.ReceivedAt)
-            .ThenBy(b => b.CreatedAt)
-            .Select(b => (Guid?)b.Id)
-            .FirstOrDefault();
+        return ordered[0].Id;
     }
 }

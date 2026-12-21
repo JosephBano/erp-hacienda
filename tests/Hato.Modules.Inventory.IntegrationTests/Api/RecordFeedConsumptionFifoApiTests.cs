@@ -22,9 +22,8 @@ namespace Hato.Modules.Inventory.IntegrationTests.Api;
 ///         domain rule: deducting from nothing is meaningless).</item>
 /// </list>
 ///
-/// Tests for the explicit-batch case (caller passed <c>batchId</c>) are not
-/// repeated here — that path was already covered by the consumption feature's
-/// own integration suite and is unchanged by this branch.
+/// Consumption history must report the first batch that lost stock in FIFO
+/// order, or the batch explicitly selected by the caller.
 /// </summary>
 public class RecordFeedConsumptionFifoApiTests(InventoryApiFactory factory) : IClassFixture<InventoryApiFactory>
 {
@@ -53,6 +52,31 @@ public class RecordFeedConsumptionFifoApiTests(InventoryApiFactory factory) : IC
         // FIFO: oldest batch is drained first.
         Assert.Equal(13m, quantities[oldBatchId]);
         Assert.Equal(50m, quantities[newBatchId]); // untouched
+    }
+
+    [Theory]
+    [InlineData(20, 50)]
+    [InlineData(70, 0)]
+    public async Task RecordFeedConsumption_ExhaustsBatches_RecordsOldestDeductedBatch(
+        int quantity, int expectedNewBatchQuantity)
+    {
+        var itemId = await CreateFeedItemAsync("Fifo-Exhaust-Batches");
+        var oldBatchId = await CreateReceptionAsync(
+            itemId, "L-OLD",
+            quantity: 20m, unit: "kg",
+            receivedAt: DateTimeOffset.UtcNow.AddDays(-10).ToString("o"));
+        var newBatchId = await CreateReceptionAsync(
+            itemId, "L-NEW",
+            quantity: 50m, unit: "kg",
+            receivedAt: DateTimeOffset.UtcNow.AddDays(-2).ToString("o"));
+
+        var groupId = await CreateAnimalGroupAsync("FIFO-EXHAUST-LOTE");
+        await RecordConsumptionAsync(itemId, groupId, quantity, batchId: null);
+
+        var quantities = await ReadBatchQuantitiesAsync(itemId, oldBatchId, newBatchId);
+        Assert.Equal(0m, quantities[oldBatchId]);
+        Assert.Equal((decimal)expectedNewBatchQuantity, quantities[newBatchId]);
+        Assert.Equal(oldBatchId, await ReadConsumptionBatchIdAsync(itemId));
     }
 
     [Fact]
@@ -85,6 +109,29 @@ public class RecordFeedConsumptionFifoApiTests(InventoryApiFactory factory) : IC
         Assert.Equal(0m, quantities[oldBatchId]);
         Assert.Equal(13m, quantities[midBatchId]);
         Assert.Equal(100m, quantities[newBatchId]);
+        Assert.Equal(oldBatchId, await ReadConsumptionBatchIdAsync(itemId));
+    }
+
+    [Fact]
+    public async Task RecordFeedConsumption_WithExplicitBatchId_RecordsSelectedBatch()
+    {
+        var itemId = await CreateFeedItemAsync("Explicit-Batch");
+        var oldBatchId = await CreateReceptionAsync(
+            itemId, "L-OLD",
+            quantity: 20m, unit: "kg",
+            receivedAt: DateTimeOffset.UtcNow.AddDays(-10).ToString("o"));
+        var selectedBatchId = await CreateReceptionAsync(
+            itemId, "L-SELECTED",
+            quantity: 5m, unit: "kg",
+            receivedAt: DateTimeOffset.UtcNow.AddDays(-2).ToString("o"));
+
+        var groupId = await CreateAnimalGroupAsync("EXPLICIT-BATCH-LOTE");
+        await RecordConsumptionAsync(itemId, groupId, quantity: 5m, batchId: selectedBatchId);
+
+        var quantities = await ReadBatchQuantitiesAsync(itemId, oldBatchId, selectedBatchId);
+        Assert.Equal(20m, quantities[oldBatchId]);
+        Assert.Equal(0m, quantities[selectedBatchId]);
+        Assert.Equal(selectedBatchId, await ReadConsumptionBatchIdAsync(itemId));
     }
 
     [Fact]
@@ -198,6 +245,14 @@ public class RecordFeedConsumptionFifoApiTests(InventoryApiFactory factory) : IC
         return result;
     }
 
+    private async Task<Guid?> ReadConsumptionBatchIdAsync(Guid itemId)
+    {
+        var consumptions = await _client.GetFromJsonAsync<List<ConsumptionRow>>(
+            $"/api/v1/inventory/items/{itemId}/consumptions");
+        return Assert.Single(consumptions!).BatchId;
+    }
+
     private sealed record CreatedId(Guid Id);
     private sealed record BatchQty(Guid Id, decimal Quantity);
+    private sealed record ConsumptionRow(Guid? BatchId);
 }

@@ -1,6 +1,7 @@
 # ADR-0043 — Pausa operativa de HATO por ausencia de clientes
 
-- **Estado:** Aceptado (2026-10-22, decisión del propietario)
+- **Estado:** Aceptado (2026-10-22, decisión del propietario). La condición de reversa la
+  reemplaza el [ADR-0044](0044-cierre-tecnico-separado-de-validacion-en-finca.md); lo demás sigue vigente
 - **Fecha:** 2026-10-22
 - **Fase del roadmap:** Transversal; pausa el trabajo de producto y la operación de staging
 - **Relacionado:** ADR-0040 (cambio de cliente piloto), ADR-0031 (staging doméstico), ADR-0036 (monitorización autohospedada), arts. 1, 2 y 11 de la Constitución

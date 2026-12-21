@@ -80,8 +80,7 @@ public sealed class TestDatabase : IAsyncDisposable
 
     private static async Task<TestDatabase> StartContainerAsync(CancellationToken cancellationToken)
     {
-        var container = new PostgreSqlBuilder()
-            .WithImage("postgres:16-alpine")
+        var container = new PostgreSqlBuilder("postgres:16-alpine")
             .Build();
 
         await container.StartAsync(cancellationToken);

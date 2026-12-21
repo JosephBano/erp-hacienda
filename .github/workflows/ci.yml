@@ -183,7 +183,15 @@ jobs:
             -p:InformationalVersion="$VERSION+$COMMIT.$BUILD_DATE"
 
       - name: Test
-        run: dotnet test --no-build --configuration Release --logger "trx" --results-directory TestResults
+        run: >-
+          dotnet test --no-build --configuration Release --logger "trx"
+          --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      # Trinquete (ADR-0046): el mínimo solo sube. Si baja, falta una prueba, no un ajuste.
+      - name: Check coverage
+        run: >-
+          python3 scripts/check-coverage.py TestResults 88
+          Breeding=78 Inventory=95 Livestock=87 People=88 Production=93 Tasks=91
 
       - name: Upload test results
         if: always()
@@ -205,7 +213,7 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: clients/field-app/package.json
+          cache-dependency-path: clients/field-app/package-lock.json
 
       - name: Stamp version
         run: |
@@ -235,19 +243,19 @@ jobs:
       # them correctly); the warning is informational, not blocking. Documented in the
       # PR body so reviewers know it's intentional.
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+        run: npm ci --legacy-peer-deps
 
       - name: Check formatting
         run: npm run format:check
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings 31
 
       - name: Typecheck
         run: npm run typecheck
 
       - name: Run Tests
-        run: npm test
+        run: npm test -- --coverage
 
   admin-web-ci:
     runs-on: ubuntu-latest
@@ -278,13 +286,13 @@ jobs:
           "
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: npm ci
 
       - name: Check formatting
         run: npm run format:check
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --max-warnings 30
 
       - name: Build (compile + typecheck + budget check)
         run: npx ng build --configuration production
@@ -312,6 +320,21 @@ jobs:
             exit 1
           fi
           echo "OK: docs/tesis/privado/ no está rastreado."
+
+  # Solo mira lo que el PR añade o cambia: no exige arreglar hoy las vulnerabilidades que ya
+  # estaban, pero impide sumar otras (ADR-0046).
+  dependency-review:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reject new vulnerable dependencies
+        uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
 
   # Vigilancia de deriva de la configuración esperada (D12 / ADR-0030 sec. 3):
   # Compara la protección de ramas y entornos en GitHub API contra

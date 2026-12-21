@@ -16,7 +16,8 @@ un texto fijo, sin persona.
 ## Decisión
 
 **Todo registro se firma con el ID y el nombre del usuario autenticado.** Lo resuelve
-`RecordAuthor.From(ICurrentUser)`, en el kernel compartido, y lo usan los siete caminos anteriores.
+`RecordAuthor.From(ICurrentUser)`, en el kernel compartido, y lo usan los siete caminos anteriores y
+el pesaje al nacer, que hasta ahora se firmaba como «sistema».
 
 - `recordedBy`, `recordedById` y `recordedByLabel` se siguen aceptando en las peticiones y se
   ignoran. La sincronización rechaza campos desconocidos, así que quitarlos rompería los teléfonos

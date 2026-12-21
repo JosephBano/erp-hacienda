@@ -18,7 +18,6 @@ export class QuickMilkingComponent implements OnInit {
 
   sessionDate = new Date().toISOString().split('T')[0];
   sessionType = 'Morning';
-  recordedBy = 'operario 1';
 
   animals: {
     animalId: string;
@@ -69,7 +68,6 @@ export class QuickMilkingComponent implements OnInit {
       .recordMilkingSession({
         date: this.sessionDate,
         sessionType: this.sessionType,
-        recordedBy: this.recordedBy,
         yields: validYields,
       })
       .subscribe({

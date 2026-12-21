@@ -12,7 +12,8 @@ public record RecordAnimalEventCommand(
     Guid AnimalId,
     EventType EventType,
     DateTimeOffset OccurredAt,
-    string RecordedBy,
+    // Accepted for wire compatibility with clients already installed; never persisted (ADR-0045).
+    string? RecordedBy,
     string PayloadJson,
     decimal? Cost = null,
     int? MilkWithdrawalDays = null,
@@ -35,14 +36,13 @@ public class RecordAnimalEventValidator : AbstractValidator<RecordAnimalEventCom
     public RecordAnimalEventValidator()
     {
         RuleFor(x => x.AnimalId).NotEmpty();
-        RuleFor(x => x.RecordedBy).NotEmpty().MaximumLength(100);
         RuleFor(x => x.PayloadJson).NotEmpty();
         RuleFor(x => x.Cost).GreaterThanOrEqualTo(0).When(x => x.Cost.HasValue);
         RuleFor(x => x.Reason).MaximumLength(50).When(x => x.Reason is not null);
     }
 }
 
-public class RecordAnimalEventHandler(ILivestockDbContext dbContext)
+public class RecordAnimalEventHandler(ILivestockDbContext dbContext, ICurrentUser currentUser)
     : IRequestHandler<RecordAnimalEventCommand, Guid>
 {
     public async Task<Guid> Handle(RecordAnimalEventCommand request, CancellationToken cancellationToken)
@@ -108,15 +108,17 @@ public class RecordAnimalEventHandler(ILivestockDbContext dbContext)
             _ = appliedBy;
         }
 
+        var author = RecordAuthor.From(currentUser);
+
         var animalEvent = AnimalEvent.Create(
             request.AnimalId,
             request.EventType,
             occurredAtUtc,
-            request.RecordedBy,
+            author.Label,
             request.PayloadJson,
             request.Cost,
             request.RelatedEventId,
-            recordedById: request.RecordedById,
+            recordedById: author.UserId,
             causeId: request.CauseId,
             routeId: request.RouteId,
             reason: request.Reason,

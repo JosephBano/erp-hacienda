@@ -62,9 +62,13 @@ contables se definen una vez, en un solo lugar, y se testean.
 
 ## Título III — Del proceso
 
-**Art. 11 — Cada fase termina en producción real.**
-Una fase se cierra cuando **alguien en la finca la usa de verdad**, no cuando el código está
-"listo". Si una fase supera ~3 meses sin uso real, se recorta alcance hasta que lo tenga.
+**Art. 11 — Cada fase termina demostrada, no declarada.**
+Una fase tiene **cierre técnico** cuando su recorrido completo funciona de punta a punta sobre
+la finca de demostración, con pruebas en CI, evidencia fechada y sin defectos abiertos que
+pierdan o falseen datos o salten permisos. La **validación en finca** es un hito aparte: se
+registra cuando una finca real usa la fase, nunca se da por hecha y no bloquea la siguiente. Si
+una fase supera ~3 meses sin cierre técnico, se recorta alcance hasta que lo tenga.
+(Ver ADR-0044.)
 
 **Art. 12 — Sin pruebas no hay merge.**
 Lógica de dominio → pruebas unitarias. Persistencia y API → pruebas de integración

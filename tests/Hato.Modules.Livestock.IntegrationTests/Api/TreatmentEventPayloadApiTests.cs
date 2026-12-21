@@ -4,6 +4,7 @@ using Hato.Modules.Livestock.Application.Events;
 using Hato.Modules.Livestock.Application.TreatmentCatalogs.AdministrationRoutes;
 using Hato.Modules.Livestock.Application.TreatmentCatalogs.TreatmentReasons;
 using Hato.Modules.Livestock.Domain;
+using Hato.TestSupport;
 
 namespace Hato.Modules.Livestock.IntegrationTests.Api;
 
@@ -151,7 +152,7 @@ public class TreatmentEventPayloadApiTests(HatoApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task RecordTreatmentEvent_WithAppliedByDifferentFromRecordedBy_PersistsBoth()
+    public async Task RecordTreatmentEvent_PersistsAppliedByAndTakesRecordedByFromSession()
     {
         var animalId = await CreateAnimalAsync();
         var routeId = await ActiveRouteAsync();
@@ -175,7 +176,7 @@ public class TreatmentEventPayloadApiTests(HatoApiFactory factory) : IClassFixtu
             .Content.ReadFromJsonAsync<List<AnimalEventDto>>();
         var evt = Assert.Single(events!);
         Assert.Equal(appliedById, evt.AppliedByUserId);
-        Assert.Equal(recordedById, evt.RecordedById);
+        Assert.Equal(TestAuthHandler.AdminUserId, evt.RecordedById); // not the id sent above (ADR-0045)
     }
 
     [Fact]

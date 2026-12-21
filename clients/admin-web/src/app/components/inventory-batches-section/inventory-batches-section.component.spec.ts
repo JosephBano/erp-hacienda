@@ -1,9 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { ApiService, InventoryBatchDto } from '../../services/api.service';
-import { AuthService, LoginResult } from '../../services/auth.service';
 import { InventoryBatchesSectionComponent } from './inventory-batches-section.component';
 
 describe('InventoryBatchesSectionComponent', () => {
@@ -31,21 +29,17 @@ describe('InventoryBatchesSectionComponent', () => {
   };
 
   let apiStub: Partial<ApiService>;
-  let authStub: { currentUser: ReturnType<typeof signal<LoginResult | null>> };
-  const noUser: LoginResult | null = null;
 
   beforeEach(async () => {
     apiStub = {
       recordInventoryReception: vi.fn(() => of('b-new')),
       createInventoryBatch: vi.fn(),
     };
-    authStub = { currentUser: signal<LoginResult | null>(noUser) };
     await TestBed.configureTestingModule({
       imports: [InventoryBatchesSectionComponent],
       providers: [
         provideRouter([]),
         { provide: ApiService, useValue: apiStub },
-        { provide: AuthService, useValue: authStub },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: new Map() } } },
       ],
     }).compileComponents();
@@ -85,22 +79,20 @@ describe('InventoryBatchesSectionComponent', () => {
       'reception-received-at',
       'reception-supplier',
       'reception-invoice',
-      'reception-recorded-by',
       'reception-notes',
     ]) {
       expect(fixture.nativeElement.querySelector('#' + id)).toBeTruthy();
     }
   });
 
-  it('prefills the unit with defaultUnit and the operator full name from AuthService', () => {
-    authStub.currentUser.set({ fullName: 'José Baño' } as LoginResult);
+  it('prefills the unit with defaultUnit and does not ask who records', () => {
     const fixture = createFixture([]);
     (fixture.nativeElement.querySelector('.card-header button') as HTMLButtonElement).click();
     fixture.detectChanges();
     const component = fixture.componentInstance;
     expect(component.defaultUnit).toBe('kg');
     expect(component.unit).toBe('kg');
-    expect(component.recordedByLabel).toBe('José Baño');
+    expect(fixture.nativeElement.querySelector('#reception-recorded-by')).toBeNull();
   });
 
   it('submits the reception via ApiService.recordInventoryReception with UTC ISO receivedAt', () => {
@@ -116,7 +108,6 @@ describe('InventoryBatchesSectionComponent', () => {
     component.receivedAtLocal = '2026-08-13T14:00';
     component.supplierLabel = 'Agropecuaria XYZ';
     component.invoiceReference = 'F-123';
-    component.recordedByLabel = 'José';
     component.notes = 'Lote de prueba';
     fixture.detectChanges();
     component.create();
@@ -132,7 +123,7 @@ describe('InventoryBatchesSectionComponent', () => {
     expect(body.ReceivedAt).toBe(new Date('2026-08-13T14:00').toISOString());
     expect(body.SupplierLabel).toBe('Agropecuaria XYZ');
     expect(body.InvoiceReference).toBe('F-123');
-    expect(body.RecordedByLabel).toBe('José');
+    expect(body.RecordedByLabel).toBeUndefined();
     expect(body.Notes).toBe('Lote de prueba');
   });
 

@@ -497,7 +497,7 @@ public record UpdateAnimalPushPayload(
 /// </summary>
 public record RecordCorrectionPushPayload(
     Guid OriginalEventId,
-    string RecordedBy,
+    string? RecordedBy,
     string Reason);
 
 /// <summary>
@@ -512,7 +512,7 @@ public record RecordFeedConsumptionPushPayload(
     Guid GroupId,
     Guid InventoryItemId,
     decimal Quantity,
-    string RecordedBy,
+    string? RecordedBy,
     string? Unit = null,
     Guid? BatchId = null,
     string? Notes = null,

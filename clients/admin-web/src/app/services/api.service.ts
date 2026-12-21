@@ -151,8 +151,6 @@ export interface RecordInventoryReceptionRequest {
   SupplierLabel?: string;
   InvoiceReference?: string;
   Notes?: string;
-  RecordedById?: string;
-  RecordedByLabel?: string;
 }
 
 export interface InventoryUnitConversionDto {
@@ -211,7 +209,6 @@ export interface MilkYield {
 export interface MilkingSessionRequest {
   date: string;
   sessionType: string;
-  recordedBy: string;
   yields: { animalId: string; liters: number }[];
 }
 
@@ -230,7 +227,6 @@ export interface RecordEventRequest {
   eventType: string;
   eventDate: string;
   details: any;
-  recordedBy: string;
   milkWithdrawalDays?: number;
   meatWithdrawalDays?: number;
 }
@@ -565,7 +561,6 @@ export class ApiService {
     return this.http.post<{ id: string }>(`${this.baseUrl}/animals/${animalId}/events`, {
       eventType: data.eventType,
       occurredAt: data.eventDate,
-      recordedBy: data.recordedBy,
       payloadJson: JSON.stringify(data.details),
       milkWithdrawalDays: data.milkWithdrawalDays,
       meatWithdrawalDays: data.meatWithdrawalDays,
@@ -587,7 +582,6 @@ export class ApiService {
     return this.http.post<{ id: string }>(`${this.baseUrl}/milking-sessions`, {
       date: data.date,
       shift: data.sessionType,
-      recordedBy: data.recordedBy,
       totalLiters,
       individualYields,
     });

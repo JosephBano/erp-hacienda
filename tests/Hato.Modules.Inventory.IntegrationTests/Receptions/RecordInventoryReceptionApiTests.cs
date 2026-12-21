@@ -62,7 +62,7 @@ public class RecordInventoryReceptionApiTests(InventoryApiFactory factory) : ICl
         Assert.Equal("Agropecuaria XYZ S.A.", batch.SupplierLabel);
         Assert.Equal("F-001-002345", batch.InvoiceReference);
         Assert.Equal("Llegó en camión propio", batch.Notes);
-        Assert.Equal("mayordomo 1", batch.RecordedByLabel);
+        Assert.Equal(TestAuthHandler.AdminFullName, batch.RecordedByLabel);
     }
 
     [Fact]
@@ -174,9 +174,7 @@ public class RecordInventoryReceptionApiTests(InventoryApiFactory factory) : ICl
         // subject as the batch author, never the values supplied by the client.
         // This test sends an attacker-controlled RecordedById and an empty
         // RecordedByLabel and asserts that the persisted row carries the JWT
-        // subject's id and full name. (When the operator types a non-empty label
-        // the handler preserves it — see the dedicated test below for that
-        // branch.)
+        // subject's id and full name. The dedicated test below covers a typed label.
         var itemId = await CreateFeedItemAsync("AL01 Override");
 
         var attackerUserId = Guid.NewGuid();
@@ -210,13 +208,11 @@ public class RecordInventoryReceptionApiTests(InventoryApiFactory factory) : ICl
     }
 
     [Fact]
-    public async Task PostReception_PreservesOperatorTypedRecordedByLabelWhenSupplied()
+    public async Task PostReception_IgnoresOperatorTypedRecordedByLabel()
     {
-        // Counterpart to AL01_OverrideFromJwt: when the operator types a
-        // non-empty RecordedByLabel (legitimate "mayordomo 1" UX), the handler
-        // preserves it. The handler still overrides RecordedById with the JWT
-        // subject — only the label is allowed to follow the request.
-        var itemId = await CreateFeedItemAsync("AL01 Preserve");
+        // ADR-0045: a typed label used to be preserved, which let anyone sign a
+        // reception with somebody else's name. It is now ignored like the id.
+        var itemId = await CreateFeedItemAsync("AL01 Typed label");
 
         var resp = await _client.PostAsJsonAsync($"/api/v1/inventory/items/{itemId}/receptions", new
         {
@@ -236,7 +232,7 @@ public class RecordInventoryReceptionApiTests(InventoryApiFactory factory) : ICl
         var batches = await _client.GetFromJsonAsync<List<InventoryBatchDto>>(
             $"/api/v1/inventory/items/{itemId}/batches");
         var batch = Assert.Single(batches!);
-        Assert.Equal("mayordomo 1", batch.RecordedByLabel);
+        Assert.Equal(TestAuthHandler.AdminFullName, batch.RecordedByLabel);
     }
 
     private async Task<Guid> CreateFeedItemAsync(string name)

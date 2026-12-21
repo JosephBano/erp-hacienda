@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Hato.Modules.Livestock.Application.AnimalGroups;
 using Hato.Modules.Livestock.Domain;
 using Hato.SharedKernel;
+using Hato.TestSupport;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
@@ -259,6 +260,7 @@ public class AnimalGroupApiTests(HatoApiFactory factory) : IClassFixture<HatoApi
     private async Task<TResponse> SendAsync<TResponse>(IRequest<TResponse> request)
     {
         using var scope = factory.Services.CreateScope();
+        scope.ServiceProvider.SignInTestUser();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
         return await sender.Send(request);
     }
@@ -266,6 +268,7 @@ public class AnimalGroupApiTests(HatoApiFactory factory) : IClassFixture<HatoApi
     private async Task SendAsync(IRequest request)
     {
         using var scope = factory.Services.CreateScope();
+        scope.ServiceProvider.SignInTestUser();
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
         await sender.Send(request);
     }

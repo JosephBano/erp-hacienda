@@ -22,6 +22,7 @@ public interface IAnimalGroupWriter
         DateTimeOffset sortedAt,
         List<WeightSortingAssignmentDto> assignments,
         string recordedBy,
+        Guid recordedById,
         CancellationToken cancellationToken);
 }
 

@@ -80,22 +80,10 @@ public class RecordInventoryReceptionHandler(
             throw new DomainException(
                 $"El ítem de inventario con ID '{request.ItemId}' no existe o fue eliminado.");
 
-        // AL-01 (security audit #94): override the request-supplied author with
-        // the authenticated subject from the JWT. The handler does NOT trust
-        // request.RecordedById / request.RecordedByLabel — those fields are
-        // accepted on the wire for admin-web UI compatibility, but the
-        // persisted values must come from the current user (Art. 4: every
-        // change is an event with date, author and cost; "author" is the
-        // authenticated principal, never what the client typed).
-        //
-        // RecordedByLabel is preserved only when the request supplied a
-        // non-empty value AND it differs from the JWT's full name; otherwise we
-        // fall back to the JWT subject's full name so the row is never stored
-        // with a "ghost" operator. RecordedById is always overwritten.
-        var recordedById = currentUser.UserId;
-        var recordedByLabel = !string.IsNullOrWhiteSpace(request.RecordedByLabel)
-            ? request.RecordedByLabel.Trim()
-            : currentUser.FullName;
+        // AL-01 (security audit #94) + ADR-0045: the author is the authenticated subject.
+        // request.RecordedById / request.RecordedByLabel stay on the wire for clients
+        // already deployed, and are ignored.
+        var author = RecordAuthor.From(currentUser);
 
         // Resolve the unit conversion the same way RecordGroupFeedConsumption does:
         // when the operator typed the item's own unit, the factor is 1 and the
@@ -140,8 +128,8 @@ public class RecordInventoryReceptionHandler(
             request.SupplierLabel,
             request.InvoiceReference,
             request.Notes,
-            recordedById,
-            recordedByLabel);
+            author.UserId,
+            author.Label);
 
         // Explicit Add matches CreateInventoryBatchHandler's pattern: even though
         // RecordReception also appends to the backing field, calling Add here

@@ -19,7 +19,8 @@ public record RecordGroupFeedConsumptionCommand(
     Guid InventoryItemId,
     decimal Quantity,
     DateOnly ConsumedAt,
-    string RecordedBy,
+    // Accepted for wire compatibility with clients already installed; never persisted (ADR-0045).
+    string? RecordedBy,
     string? Unit = null,
     Guid? BatchId = null,
     string? Notes = null) : IRequest<Guid>;
@@ -32,11 +33,10 @@ public class RecordGroupFeedConsumptionValidator : AbstractValidator<RecordGroup
         RuleFor(x => x.InventoryItemId).NotEmpty();
         RuleFor(x => x.Quantity).GreaterThan(0);
         RuleFor(x => x.Unit).MaximumLength(20).When(x => x.Unit is not null);
-        RuleFor(x => x.RecordedBy).NotEmpty().MaximumLength(100);
     }
 }
 
-public class RecordGroupFeedConsumptionHandler(IInventoryDbContext dbContext)
+public class RecordGroupFeedConsumptionHandler(IInventoryDbContext dbContext, ICurrentUser currentUser)
     : IRequestHandler<RecordGroupFeedConsumptionCommand, Guid>
 {
     public async Task<Guid> Handle(RecordGroupFeedConsumptionCommand request, CancellationToken cancellationToken)
@@ -101,6 +101,8 @@ public class RecordGroupFeedConsumptionHandler(IInventoryDbContext dbContext)
 
         var consumptionBatchId = ResolveConsumptionBatchId(item, request.BatchId);
 
+        var author = RecordAuthor.From(currentUser);
+
         var consumption = GroupFeedConsumption.Record(
             request.GroupId,
             request.InventoryItemId,
@@ -109,9 +111,10 @@ public class RecordGroupFeedConsumptionHandler(IInventoryDbContext dbContext)
             quantityInBaseUnit,
             appliedFactor,
             request.ConsumedAt,
-            request.RecordedBy,
+            author.Label,
             consumptionBatchId,
-            request.Notes);
+            request.Notes,
+            recordedById: author.UserId);
 
         dbContext.GroupFeedConsumptions.Add(consumption);
         await dbContext.SaveChangesAsync(cancellationToken);

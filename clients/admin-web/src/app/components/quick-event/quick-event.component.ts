@@ -20,7 +20,6 @@ export class QuickEventComponent implements OnInit {
   selectedAnimalId = '';
   eventType = 'Treatment';
   eventDate = new Date().toISOString().split('T')[0];
-  recordedBy = 'veterinario 1';
 
   // Event specific fields
   weightKg = 120;
@@ -80,7 +79,6 @@ export class QuickEventComponent implements OnInit {
         eventType: this.eventType,
         eventDate: this.eventDate,
         details: detailsPayload,
-        recordedBy: this.recordedBy,
         milkWithdrawalDays,
       })
       .subscribe({

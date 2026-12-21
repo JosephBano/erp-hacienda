@@ -9,7 +9,7 @@
 > *(HATO es nombre de trabajo — "hato" = rebaño/conjunto de ganado. Renómbralo cuando
 > encuentres el definitivo; solo actualiza estos docs al hacerlo.)*
 
-**Estado: Fase 0 — Fundaciones (en curso).** Ver [`ROADMAP.md`](docs/ROADMAP.md).
+**Estado: Fase S — Saneamiento (en curso).** Ver [`ROADMAP.md`](docs/ROADMAP.md).
 
 ## El proyecto en tres frases
 
@@ -17,8 +17,8 @@
    fechados; perder datos es el único fallo imperdonable.
 2. **Lo específico es dato**: especies, productos, recetas y roles se configuran, no se
    programan — así leche→queso o vacas→equinos no reescriben el core.
-3. **Cada fase termina usándose en la finca**: el avance se mide en uso real; lo demás
-   es entretenimiento.
+3. **Cada fase termina demostrada**: su recorrido completo funciona sobre una finca de
+   demostración. El uso en una finca real se registra aparte.
 
 ## Orden de lectura
 

@@ -8,8 +8,8 @@
 
 ## Contexto en 60 segundos
 
-ERP ganadero para una finca real en Ecuador (bovinos de leche hoy; cerdos, quesos, cárnicos
-y más, mañana). Un solo desarrollador humano. Proyecto de años, por fases. Stack fijo:
+ERP ganadero para fincas de Ecuador (bovinos de leche y porcinos hoy; quesos, cárnicos y más,
+mañana). Hoy no hay una finca activa: se trabaja sobre datos de demostración (ADR-0044). Un solo desarrollador humano. Proyecto de años, por fases. Stack fijo:
 **.NET (C#) + EF Core + PostgreSQL** en backend (monolito modular, Clean Architecture,
 CQRS ligero con MediatR), **Angular** en web, **React Native** en móvil (offline-first).
 Español para dominio y docs, inglés para código.

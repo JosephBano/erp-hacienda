@@ -1,0 +1,2 @@
+# Jest coverage report. Prettier also reads this file, so the report never fails format:check.
+coverage/

@@ -54,7 +54,7 @@ public record PushSyncBatchResponseDto(
 public class PushSyncBatchCommandHandler(
     IPeopleDbContext peopleDb,
     ICurrentUser currentUser,
-    ISender sender,
+    IServiceScopeFactory scopeFactory,
     IUserPermissionsReader permissionsReader)
     : IRequestHandler<PushSyncBatchCommand, PushSyncBatchResponseDto>
 {
@@ -184,7 +184,11 @@ public class PushSyncBatchCommandHandler(
 
         try
         {
-            var resultRef = await ExecuteAsync(operation, payloadJson, deviceId, cancellationToken);
+            // A scope per operation: a rejected one may leave half-made changes tracked in its
+            // DbContext, and a shared context would save them along with the next operation.
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            var resultRef = await ExecuteAsync(sender, operation, payloadJson, deviceId, cancellationToken);
             record.MarkAccepted(resultRef);
             await peopleDb.SaveChangesAsync(cancellationToken);
 
@@ -259,6 +263,7 @@ public class PushSyncBatchCommandHandler(
     /// flow means adding a case here — and a push test for it (docs/spec/plan-0001-fase-3/spec.md sec.2.2).
     /// </summary>
     private async Task<string?> ExecuteAsync(
+        ISender sender,
         SyncPushOperationDto operation, string payloadJson, string? deviceId, CancellationToken cancellationToken)
     {
         switch (operation.OperationType.ToLowerInvariant())

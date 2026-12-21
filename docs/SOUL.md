@@ -23,7 +23,7 @@ siga funcionando y me siga dando orgullo.
 - Un **sistema de registro fiel** de la vida de la finca: cada animal, cada evento, cada litro,
   cada dólar. La verdad primero; los reportes bonitos después.
 - Un **proyecto de largo aliento**: se construye por fases, cada fase termina en algo que
-  se usa de verdad en la finca. El avance se mide en uso real, no en líneas de código.
+  se demuestra funcionando. El avance se mide en recorridos completos, no en líneas de código.
 - Un **laboratorio personal de excelencia**: clean code, arquitectura pensada, pruebas,
   decisiones documentadas. Sin fecha límite, pero con disciplina.
 - Un sistema **extensible por diseño**: hoy vacas y leche; mañana queso, cerdos, cárnicos,

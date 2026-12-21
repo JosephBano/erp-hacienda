@@ -123,7 +123,7 @@ Cada fase se organiza en **bloques**. Dentro de un bloque las ramas son secuenci
 empieza el bloque siguiente hasta que el anterior esté mergeado, en verde y probado a mano.
 
 Cuando una feature se alarga más de ~1 semana de trabajo real, **pártela** y anota el resto
-en `docs/BACKLOG.md`. Cuando una fase pasa de ~3 meses sin uso real, **recorta alcance**
+en `docs/BACKLOG.md`. Cuando una fase pasa de ~3 meses sin cierre técnico, **recorta alcance**
 (Art. 11); la sección de riesgos del plan de cada fase marca cuáles features son
 sacrificables para esa fase (secciones de riesgo específicas de cada plan de fase no se
 trasladan aquí).

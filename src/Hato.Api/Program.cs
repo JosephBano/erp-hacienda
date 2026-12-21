@@ -1,5 +1,6 @@
 using Hato.Api;
 using Hato.Api.Endpoints;
+using Hato.Modules.Breeding.Application.Abstractions;
 using Hato.Modules.Breeding.Infrastructure;
 using Hato.Modules.Inventory.Infrastructure;
 using Hato.Modules.Livestock.Infrastructure;
@@ -20,6 +21,7 @@ builder.Services.AddInventoryModule(builder.Configuration);
 builder.Services.AddPeopleModule(builder.Configuration, builder.Environment);
 builder.Services.AddBreedingModule(builder.Configuration);
 builder.Services.AddTasksModule(builder.Configuration);
+builder.Services.AddScoped<ICohortClassificationTransaction, CohortClassificationTransaction>();
 
 builder.Services.AddCors(options =>
 {

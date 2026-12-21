@@ -11,9 +11,8 @@ namespace Hato.Modules.Livestock.Infrastructure.CrossModule;
 /// classification (3.5a.4 task 4, ADR-0023). Emits the per-animal
 /// <c>WeightSorted</c> events, the per-group <c>GroupWeightSorting</c> events, and
 /// the <c>GroupMembership</c> rows that move the weaned offspring into their
-/// destination headcount engorde lots. All three are persisted in the same
-/// transaction as the cohort's <c>MarkSorted</c> invocation — the caller
-/// controls the transaction boundary through its own <c>DbContext.SaveChanges</c>.
+/// destination headcount engorde lots. All three are saved together here and
+/// participate in the cross-module transaction when the caller supplies one.
 /// </summary>
 public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWriter
 {
@@ -51,6 +50,17 @@ public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWrit
         if (inactiveGroups.Count > 0)
             throw new DomainException(
                 $"Los siguientes grupos están inactivos: {string.Join(", ", inactiveGroups)}.");
+
+        var alreadyMembers = (await dbContext.GroupMemberships
+                .Where(m => targetGroupIds.Contains(m.GroupId) && animalIds.Contains(m.AnimalId) && m.LeftAt == null)
+                .Select(m => new { m.AnimalId, m.GroupId })
+                .ToListAsync(cancellationToken))
+            .Where(m => assignments.Any(a => a.AnimalId == m.AnimalId && a.TargetGroupId == m.GroupId))
+            .Select(m => m.AnimalId)
+            .ToList();
+        if (alreadyMembers.Count > 0)
+            throw new DomainException(
+                $"Los siguientes animales ya forman parte del lote de destino: {string.Join(", ", alreadyMembers)}.");
 
         // ---- Per-animal WeightSorted events (last individual footprint). ---
         var weightSortedEvents = new List<AnimalEvent>(assignments.Count);
@@ -115,6 +125,8 @@ public class AnimalGroupWriter(ILivestockDbContext dbContext) : IAnimalGroupWrit
 
             summaries.Add(new AnimalGroupWeightSortingSummary(group.Id, groupAssignments.Count, avg, min, max));
         }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         return summaries;
     }

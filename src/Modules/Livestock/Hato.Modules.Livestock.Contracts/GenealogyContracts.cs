@@ -98,7 +98,8 @@ public record BirthingOffspringRow(
     Guid AnimalId,
     string Sex,
     decimal? BirthWeightKg,
-    string? FarmTag);
+    string? FarmTag,
+    bool IsDisposed);
 
 /// <summary>
 /// Read bundle for a single birthing: dam farm tag + the list of offspring rows.

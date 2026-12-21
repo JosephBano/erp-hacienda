@@ -1,6 +1,10 @@
 # ROADMAP.md — Fases del Proyecto HATO
 
-> Regla de oro (Art. 11): **una fase se cierra cuando algo se usa de verdad en la finca.**
+> Regla de oro (Art. 11): **una fase se cierra cuando se demuestra de punta a punta, no cuando se
+> declara.** El uso en una finca real es un hito aparte, la validación en finca.
+> **Fase en curso desde el [ADR-0044](adr/0044-cierre-tecnico-separado-de-validacion-en-finca.md):
+> Fase S — Saneamiento.** Lo que sigue en este encabezado es el historial anterior a esa decisión.
+>
 > Este archivo se actualiza al cerrar cada fase (fecha real + retrospectiva de 5 líneas).
 > Estado actual: `Fase 3 — reabierta` (iniciada 2026-08-02, cerrada en falso 2026-08-02, reabierta 2026-08-03),
 > con la `Fase 3.5 — Adaptación porcina` insertada el 2026-08-05 antes de la Fase 4.
@@ -61,6 +65,40 @@
 > idempotencia por reserva previa con índice único, UUID de cliente aceptado por el servidor (Art. 3), outbox
 > real en WatermelonDB, motor de sync con backoff y detección de conectividad, y las pantallas de campo. Suite
 > dedicada `Hato.Sync.IntegrationTests`.
+
+---
+
+## Estado de las fases
+
+| Fase | Construcción | Cierre técnico | Validación en finca |
+|---|---|---|---|
+| 0 — Fundaciones | Hecha | Sí | No aplica |
+| 1 — Expediente vivo | Hecha | Por comprobar en la Fase S | Pendiente |
+| 2 — Reproducción y alertas | Hecha, salvo el ciclo de `Lactation` | Por comprobar en la Fase S | Pendiente |
+| 3 — App móvil | Hecha | Por comprobar en la Fase S | Pendiente |
+| 3.5a — Captura porcina | Hecha, con deuda anotada | Por comprobar en la Fase S | Pendiente |
+| 3.5b — Análisis porcino | Parcial | No | Pendiente |
+| **S — Saneamiento** | **En curso** | No | No aplica |
+| 4 — Inventario y dinero | Submódulos hechos, kardex especificado | No | Pendiente |
+| 5 y siguientes | Sin empezar | No | Pendiente |
+
+Los «criterios de salida» que aparecen en cada fase son los de su validación en finca. El cierre
+técnico usa las cuatro condiciones del ADR-0044.
+
+---
+
+## Fase S — Saneamiento (en curso)
+**Objetivo:** que lo construido en las fases 1 a 3.5 funcione de verdad antes de añadir más.
+
+1. **Defectos que falsean datos o saltan permisos**, con prueba que los reproduzca.
+2. **Puertas de calidad en CI**, para que no vuelvan a entrar.
+3. **Finca de demostración**: datos ficticios que se cargan con un comando. Nada del piloto.
+4. **Repaso de las fases 1 a 3.5** sobre esa finca. Cada defecto encontrado se corrige o se anota
+   con su motivo.
+5. **Dependencias al día**, empezando por las que tienen vulnerabilidades conocidas.
+
+**Criterio de salida:** las fases 1, 2, 3 y 3.5a tienen cierre técnico según el ADR-0044.
+**Después:** primer incremento del kardex (`docs/spec/feature-0016-inventario-kardex/`).
 
 ---
 
@@ -305,7 +343,7 @@ con un análisis del sistema.
 
 ## Reglas anti-estancamiento
 
-1. Si una fase pasa de ~3 meses sin uso real → **recortar alcance**, no extender plazo.
+1. Si una fase pasa de ~3 meses sin cierre técnico → **recortar alcance**, no extender plazo.
 2. Ideas nuevas van a `docs/BACKLOG.md`, no a la fase actual. Se revisan al cerrar fase.
 3. Cada cierre de fase: retrospectiva de 5 líneas aquí mismo (qué costó, qué aprendí).
 4. Está permitido pausar el proyecto; está prohibido abandonarlo en silencio: se escribe

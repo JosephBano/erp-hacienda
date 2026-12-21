@@ -247,6 +247,14 @@
 | Cleartext por Tailscale | `network_security_config.xml` (Android) | Configuración que permite HTTP plano **solo** para `100.101.240.44` (IP Tailscale del backend de la laptop del desarrollador). Cualquier otro host sigue forzado a HTTPS. Existe porque Android 9+ bloquea cleartext por default; si el backend pasa a público, este archivo se elimina. |
 | Orden de plugins de Babel | `babel.config.js` | WatermelonDB usa `declare` en los modelos y requiere `@babel/plugin-transform-typescript` (con `allowDeclareFields: true`) **antes** de `@babel/plugin-proposal-decorators` y `@babel/plugin-transform-class-properties`. Si el orden está mal, sale con "Decorating class property failed". |
 
+## Proceso — cierre de fases (ADR-0044)
+
+| Término (ES) | Código (EN) | Definición |
+|---|---|---|
+| Cierre técnico | — | Una fase funciona de punta a punta sobre la finca de demostración, con pruebas en CI y evidencia fechada. Permite empezar la siguiente. |
+| Validación en finca | — | Una finca real usa la fase. Hito aparte: se registra cuando ocurre y no se infiere del cierre técnico. |
+| Finca de demostración | — | Conjunto de datos ficticios para recorrer el sistema completo. Nunca contiene datos de una finca real. |
+
 ## Legal Ecuador (referencias)
 
 | Término | Qué es |

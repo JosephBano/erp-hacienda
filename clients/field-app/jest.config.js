@@ -8,6 +8,10 @@
 // "ui" renders the actual screens through React Native Testing Library, using React
 // Native's own Jest preset so the native module shims are in place.
 module.exports = {
+  // Trinquete (ADR-0046): solo aplica con --coverage, y solo sube.
+  coverageThreshold: {
+    global: { statements: 85, branches: 77, functions: 83, lines: 86 },
+  },
   projects: [
     {
       displayName: 'logic',

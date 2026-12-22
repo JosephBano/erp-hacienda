@@ -1,6 +1,6 @@
 # ADR-0046 — Puertas de calidad en CI y SonarQube Cloud
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado (2026-12-21, decisión del propietario)
 - **Fecha:** 2026-12-18
 - **Fase del roadmap:** transversal (Art. 12)
 - **Relacionado:** ADR-0030 (accesos), ADR-0032 (formato y lint), ADR-0039 (protección de ramas)

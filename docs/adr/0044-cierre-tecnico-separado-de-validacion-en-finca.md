@@ -1,6 +1,6 @@
 # ADR-0044 — El cierre técnico de una fase se separa de su validación en finca
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado (2026-12-21, decisión del propietario)
 - **Fecha:** 2026-12-18
 - **Fase del roadmap:** transversal
 - **Modifica:** Art. 11 de la Constitución. Reemplaza la condición de reversa del ADR-0043

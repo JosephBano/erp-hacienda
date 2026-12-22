@@ -1,6 +1,6 @@
 # ADR-0045 — El autor de un registro sale de la sesión, nunca del cliente
 
-- **Estado:** Propuesto
+- **Estado:** Aceptado (2026-12-21, decisión del propietario)
 - **Fecha:** 2026-12-18
 - **Fase del roadmap:** transversal (Art. 4)
 - **Relacionado:** issue #31, ADR-0008 (sincronización), ADR-0026 (recepciones)
